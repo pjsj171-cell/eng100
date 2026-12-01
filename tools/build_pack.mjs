@@ -70,26 +70,32 @@ for (const w of warn) console.log('WARN', w);
 // ── STORE zip writer (streaming to disk)
 const crcT = []; for (let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;crcT[n]=c>>>0;}
 const crc32 = b => { let c=0xFFFFFFFF; for (let i=0;i<b.length;i++) c = crcT[(c^b[i])&255]^(c>>>8); return (c^0xFFFFFFFF)>>>0; };
-const entries = [
+// 핵심팩: 문장+대화+복습 (작음, 꼭 필요) / 강의팩: 해설강의만 (큼, 선택)
+const corePack = [
   ['days.json', Buffer.from(JSON.stringify(data))],
   ...Array.from({length:100},(_,i)=>[`audio/day/DAY${p3(i+1)}.mp3`, RAW+`MP3_1983_128/영어회화 100일의 기적(최종 MP3)/DAY${p3(i+1)}.mp3`]),
-  ...Array.from({length:100},(_,i)=>[`audio/lec/L${p3(i+1)}.mp3`, RAW+`영어회화100일의기적_저자해설강의/New_Lecture${p2(i+1)}.mp3`]),
   ...Array.from({length:20},(_,i)=>[`audio/lt/LT${p2(i+1)}.mp3`, RAW+`부가자료/부가자료(3쇄~)/리스닝MP3(3쇄~)/LT_day${p2(i+1)}.mp3`]),
   ...fs.readdirSync('out/ko').filter(f=>f.endsWith('.mp3')).map(f=>[`audio/ko/${f}`, `out/ko/${f}`]),
 ];
-const fd = fs.openSync(DIST + 'pack.zip', 'w'); let off = 0; const cd = [];
+const lecPack = Array.from({length:100},(_,i)=>[`audio/lec/L${p3(i+1)}.mp3`, RAW+`영어회화100일의기적_저자해설강의/New_Lecture${p2(i+1)}.mp3`]);
+
 const w32 = (b,o,v)=>b.writeUInt32LE(v>>>0,o), w16=(b,o,v)=>b.writeUInt16LE(v,o);
-for (const [name, src] of entries) {
-  const data = Buffer.isBuffer(src) ? src : fs.readFileSync(src);
-  const nm = Buffer.from(name, 'utf8'), crc = crc32(data);
-  const lh = Buffer.alloc(30); w32(lh,0,0x04034b50); w16(lh,4,20); w16(lh,6,0x0800); w16(lh,8,0); w16(lh,10,0); w16(lh,12,0x21); w32(lh,14,crc); w32(lh,18,data.length); w32(lh,22,data.length); w16(lh,26,nm.length); w16(lh,28,0);
-  fs.writeSync(fd, lh); fs.writeSync(fd, nm); fs.writeSync(fd, data);
-  const ch = Buffer.alloc(46); w32(ch,0,0x02014b50); w16(ch,4,20); w16(ch,6,20); w16(ch,8,0x0800); w16(ch,10,0); w16(ch,12,0); w16(ch,14,0x21); w32(ch,16,crc); w32(ch,20,data.length); w32(ch,24,data.length); w16(ch,28,nm.length); w16(ch,30,0); w16(ch,32,0); w16(ch,34,0); w16(ch,36,0); w32(ch,38,0); w32(ch,42,off);
-  cd.push(Buffer.concat([ch, nm]));
-  off += 30 + nm.length + data.length;
+function writeZip(outName, entries) {
+  const fd = fs.openSync(DIST + outName, 'w'); let off = 0; const cd = [];
+  for (const [name, src] of entries) {
+    const data = Buffer.isBuffer(src) ? src : fs.readFileSync(src);
+    const nm = Buffer.from(name, 'utf8'), crc = crc32(data);
+    const lh = Buffer.alloc(30); w32(lh,0,0x04034b50); w16(lh,4,20); w16(lh,6,0x0800); w16(lh,8,0); w16(lh,10,0); w16(lh,12,0x21); w32(lh,14,crc); w32(lh,18,data.length); w32(lh,22,data.length); w16(lh,26,nm.length); w16(lh,28,0);
+    fs.writeSync(fd, lh); fs.writeSync(fd, nm); fs.writeSync(fd, data);
+    const ch = Buffer.alloc(46); w32(ch,0,0x02014b50); w16(ch,4,20); w16(ch,6,20); w16(ch,8,0x0800); w16(ch,10,0); w16(ch,12,0); w16(ch,14,0x21); w32(ch,16,crc); w32(ch,20,data.length); w32(ch,24,data.length); w16(ch,28,nm.length); w16(ch,30,0); w16(ch,32,0); w16(ch,34,0); w16(ch,36,0); w32(ch,38,0); w32(ch,42,off);
+    cd.push(Buffer.concat([ch, nm]));
+    off += 30 + nm.length + data.length;
+  }
+  const cdStart = off; let cdLen = 0;
+  for (const c of cd) { fs.writeSync(fd, c); cdLen += c.length; }
+  const eo = Buffer.alloc(22); w32(eo,0,0x06054b50); w16(eo,4,0); w16(eo,6,0); w16(eo,8,cd.length); w16(eo,10,cd.length); w32(eo,12,cdLen); w32(eo,16,cdStart); w16(eo,20,0);
+  fs.writeSync(fd, eo); fs.closeSync(fd);
+  console.log(outName + ':', entries.length, 'files,', (fs.statSync(DIST+outName).size/1e6).toFixed(0), 'MB');
 }
-const cdStart = off; let cdLen = 0;
-for (const c of cd) { fs.writeSync(fd, c); cdLen += c.length; }
-const eo = Buffer.alloc(22); w32(eo,0,0x06054b50); w16(eo,4,0); w16(eo,6,0); w16(eo,8,cd.length); w16(eo,10,cd.length); w32(eo,12,cdLen); w32(eo,16,cdStart); w16(eo,20,0);
-fs.writeSync(fd, eo); fs.closeSync(fd);
-console.log('pack.zip:', entries.length, 'files,', (fs.statSync(DIST+'pack.zip').size/1e6).toFixed(0), 'MB');
+writeZip('pack-core.zip', corePack);
+writeZip('pack-lecture.zip', lecPack);

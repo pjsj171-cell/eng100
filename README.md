@@ -14,9 +14,9 @@ cd tools
 node stt_all.mjs      # 음성인식 → out/stt/*.json (최초 1회, ~30분)
 node lt_parse.mjs     # 리스닝 PDF → out/lt.json (복습 300문장, 한국어 뜻)
 node tts_all.mjs      # 한국어 TTS → out/ko/*.mp3
-node build_pack.mjs   # → ../dist/pack.zip, days.json
+node build_pack.mjs   # → ../dist/pack-core.zip (265MB), pack-lecture.zip (670MB)
 ```
-`dist/pack.zip`을 폰에 복사 → 앱 📦 → "pack.zip 불러오기".
+`dist/pack-core.zip`(필수)과 `pack-lecture.zip`(선택)을 폰에 복사 → 앱 📦 → "팩 불러오기"로 각각 한 번씩.
 
 ## 로컬 테스트
 ```
@@ -24,6 +24,7 @@ node tools/serve.mjs   # http://localhost:8080
 ```
 
 ## 앱 동작 원리
-- 음원·문장은 IndexedDB에 저장 (오프라인)
+- 음원·문장은 IndexedDB에 저장 (오프라인). `navigator.storage.persist()`로 안드로이드 자동 삭제 방지 — 홈 화면 설치 상태여야 승인됨
+- 팩이 둘로 나뉨: 핵심팩(대화·복습·한국어TTS)만 있어도 강의 빼고 전부 동작
 - 모드 선택 시 OfflineAudioContext로 "문장 → 쉼 → 문장…" 트랙을 WAV로 렌더링해 `<audio>`로 통째 재생 → 화면 꺼도 계속, 블루투스 ⏮⏭ = 문장 이동
 - 진도·설정은 localStorage

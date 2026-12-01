@@ -69,18 +69,33 @@ async function importZip(file) {   // file: File, 또는 {stream(), size} (개�
     if (writes.length > 40) { await Promise.all(writes.splice(0)); }   // 메모리 억제
   }
   await Promise.all(writes);
-  if (!daysJson) throw new Error('pack.zip 안에 days.json이 없습니다');
-  await idbPut('meta', 'days', daysJson);
+  if (daysJson) await idbPut('meta', 'days', daysJson);          // 강의팩에는 days.json이 없음
+  else if (!files) throw new Error('zip 안에 자료가 없습니다');
   msg.textContent = `완료: 파일 ${files}개 저장`;
-  await loadData(); refreshDataStatus();
+  await loadData(); await refreshDataStatus();
+}
+
+// 안드로이드가 저장공간이 부족할 때 앱 데이터를 지우지 못하도록 등록
+async function askPersist() {
+  try {
+    if (!navigator.storage?.persist) return false;
+    if (await navigator.storage.persisted()) return true;
+    return await navigator.storage.persist();
+  } catch { return false; }
 }
 function concat(chunks) { const n = chunks.reduce((a, c) => a + c.length, 0); const o = new Uint8Array(n); let p = 0; for (const c of chunks) { o.set(c, p); p += c.length; } return o; }
 
 async function refreshDataStatus() {
   const n = await idbCount('files');
-  $('dataStatus').innerHTML = DATA
-    ? `<span class="k">상태</span> 자료 있음 · Day ${DATA.days.length}개 · 파일 ${n}개<br><span class="k">버전</span> ${DATA.version || '-'}`
-    : `<span class="k">상태</span> 자료 없음 — pack.zip을 불러오세요`;
+  const hasLec = !!(await idbGet('files', 'audio/lec/L001.mp3'));
+  const persisted = await askPersist();
+  let est = '';
+  try { const e = await navigator.storage.estimate(); est = `<br><span class="k">사용 중</span> ${(e.usage / 1e6).toFixed(0)}MB`; } catch {}
+  $('dataStatus').innerHTML = (DATA
+    ? `<span class="k">상태</span> 자료 있음 · Day ${DATA.days.length}개 · 파일 ${n}개<br><span class="k">강의팩</span> ${hasLec ? '있음' : '없음 (강의 모드만 안 됨)'}<br><span class="k">버전</span> ${DATA.version || '-'}`
+    : `<span class="k">상태</span> 자료 없음 — 팩을 불러오세요`)
+    + est
+    + `<br><span class="k">보호</span> ${persisted ? '✓ 저장공간 자동 삭제 안 됨' : '⚠ 미보호 — 홈 화면 아이콘으로 실행하세요'}`;
 }
 
 // ───────────────────────── 오디오 디코딩 · 렌더링
@@ -235,7 +250,7 @@ const esc = (s) => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;'
 async function buildLecture(day) {
   const d = dayByNum(day);
   const blob = await idbGet('files', d.lecture);
-  if (!blob) throw new Error('강의 파일 없음');
+  if (!blob) { toast('강의팩이 없습니다 (핵심팩만 있음)'); return null; }   // 루틴에서는 건너뜀
   return { kind: 'lecture', day, url: URL.createObjectURL(blob), marks: [{ t: 0, step: '강의', en: d.title, ko: '저자 해설강의' }], dur: 0, label: `Day ${day} 강의` };
 }
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0;[a[i], a[j]] = [a[j], a[i]]; } return a; }
@@ -429,9 +444,11 @@ $('fileZip').onchange = async (e) => {
 };
 // 개발용: ?dev 로 열면 로컬 서버의 /dist/pack.zip 을 바로 가져오는 버튼 표시
 if (location.search.includes('dev')) {
-  const b = document.createElement('button'); b.className = 'big'; b.textContent = '(dev) /dist/pack.zip 가져오기';
-  b.onclick = async () => { const r = await fetch('/dist/pack.zip'); await importZip({ stream: () => r.body, size: +r.headers.get('content-length') || 1 }); toast('dev import 완료'); };
-  $('btnClearData').before(b);
+  for (const nm of ['pack-core.zip', 'pack-lecture.zip']) {
+    const b = document.createElement('button'); b.className = 'big'; b.textContent = '(dev) ' + nm;
+    b.onclick = async () => { const r = await fetch('/dist/' + nm); await importZip({ stream: () => r.body, size: +r.headers.get('content-length') || 1 }); toast('dev import 완료'); };
+    $('btnClearData').before(b);
+  }
 }
 $('btnClearData').onclick = async () => { if (!confirm('저장된 음원과 문장을 모두 지울까요?')) return; stopAll(); await idbClear(); DATA = null; bufCache.clear(); refreshHome(); refreshDataStatus(); };
 
@@ -464,4 +481,5 @@ document.addEventListener('keydown', (e) => {
 
 // ───────────────────────── 시작
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+askPersist();   // 앱 시작 시 저장공간 보호 등록 (홈 화면 설치 상태면 자동 승인)
 loadData().then(has => { refreshHome(); if (!has) openData(); });
