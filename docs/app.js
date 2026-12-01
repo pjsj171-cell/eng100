@@ -9,7 +9,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const pad3 = (n) => String(n).padStart(3, '0');
 
 // ───────────────────────── 설정 · 진도 (localStorage)
-const DEFAULTS = { passes: 3, reps: 1, gap: 1.3, reviewDays: 5, reviewCount: 15, lecture: 'first' };
+const DEFAULTS = { passes: 3, reps: 1, gap: 1.3, reviewCount: 15, lecture: 'first', shadowScope: 'x' };
 const settings = Object.assign({}, DEFAULTS, load('eng100.settings', {}));
 const progress = load('eng100.progress', { days: {}, lastDay: 1 });
 function load(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }
@@ -142,9 +142,13 @@ function toWav(abuf) {
 
 // ───────────────────────── 트랙 만들기
 // 쉐도잉: 문장 → (문장길이×gap + 0.4s) 쉼, reps회 반복, passes회 전체 반복
-async function buildShadow(day, onlyDialog) {
+// scope: 'x' 핵심 표현 나열부 / 'd' 미니 대화 / 'all' 전체
+const SCOPE_NAME = { x: '핵심표현', d: '대화', all: '전체' };
+async function buildShadow(day, scope) {
+  scope ??= settings.shadowScope;
   const d = dayByNum(day);
-  const units = d.units.filter(u => !onlyDialog || u.k === 'd');
+  const units = scope === 'all' ? d.units : d.units.filter(u => u.k === scope);
+  if (!units.length) { toast('이 Day에는 해당 문장이 없습니다'); return null; }
   const buf = await decodeFile(d.audio);
   const gain = 0.85 / peakOf(buf);
   const items = [], marks = []; let t = 0.6;
@@ -152,7 +156,7 @@ async function buildShadow(day, onlyDialog) {
   for (let p = 1; p <= P; p++) {
     for (let i = 0; i < units.length; i++) {
       const u = units[i], dur = u.e - u.s;
-      marks.push({ t, step: `${onlyDialog ? '대화' : '쉐도잉'} ${p}/${P} · ${i + 1}/${units.length}`, en: u.t, ko: '' });
+      marks.push({ t, step: `${SCOPE_NAME[scope]} ${p}/${P} · ${i + 1}/${units.length}`, en: u.t, ko: '' });
       for (let r = 0; r < R; r++) {
         items.push({ buf, offset: u.s, dur, gain, t });
         t += dur + dur * settings.gap + 0.4;
@@ -161,7 +165,7 @@ async function buildShadow(day, onlyDialog) {
     t += 1.2;
   }
   const url = await renderPlan(items, t);
-  return { kind: onlyDialog ? 'dialog' : 'shadow', day, url, marks, dur: t, label: `Day ${day} ${onlyDialog ? '대화' : '쉐도잉'}` };
+  return { kind: 'shadow', day, url, marks, dur: t, label: `Day ${day} ${SCOPE_NAME[scope]} 쉐도잉` };
 }
 
 // ───────────────────────── 간격 반복 (SRS)
@@ -301,7 +305,7 @@ function onTrackEnded() {
   if (!cur) return;
   const p = dayProg(cur.day); p.last = Date.now();
   if (cur.kind === 'lecture') p.lectured = true;
-  if (cur.kind === 'shadow' || cur.kind === 'dialog') { p.passes += settings.passes; srsEnroll(cur.day); }
+  if (cur.kind === 'shadow') { p.passes += settings.passes; srsEnroll(cur.day); }
   if (cur.kind === 'review' || cur.kind === 'quiz') { p.reviews += 1; gradeTrack(cur); }
   progress.lastDay = cur.day; save('eng100.progress', progress);
   if (qi + 1 < queue.length) playTrack(qi + 1);
@@ -401,14 +405,15 @@ function routineBuilders(d) {
   const p = dayProg(d);
   const b = [() => buildReview(d)];   // 복습 먼저 (머리 맑을 때 인출), 배운 게 없으면 자동 건너뜀
   if (settings.lecture === 'always' || (settings.lecture === 'first' && !p.lectured)) b.push(() => buildLecture(d));
-  b.push(() => buildShadow(d, false));
+  b.push(() => buildShadow(d));   // 설정의 쉐도잉 범위 사용
   return b;
 }
 function routineDesc(d) {
   const p = dayProg(d);
   const lec = settings.lecture === 'always' || (settings.lecture === 'first' && !p.lectured);
   const due = DATA ? dueItems().length : 0;
-  return `${due ? `복습 ${due}문장 → ` : ''}${lec ? '강의 → ' : ''}쉐도잉 ${settings.passes}회`;
+  const n = DATA ? (dayByNum(d)?.units.filter(u => settings.shadowScope === 'all' || u.k === settings.shadowScope).length || 0) : 0;
+  return `${due ? `복습 ${due}문장 → ` : ''}${lec ? '강의 → ' : ''}${SCOPE_NAME[settings.shadowScope]} ${n}문장 ${settings.passes}회`;
 }
 function runRoutine() { startQueue(routineBuilders(day)); }
 
@@ -422,14 +427,14 @@ function refreshHome() {
   const d = dayByNum(day);
   $('dayTitle').textContent = d ? d.title : (DATA ? '' : '자료 없음 — 📦 눌러서 불러오기');
   const p = dayProg(day);
-  $('dayStat').textContent = d ? `문장 ${d.units.length}개 · 강의 ${p.lectured ? '✓' : '–'} · 쉐도잉 ${p.passes}회 · 배운 문장 ${learnedItems().length}개` : '';
+  $('dayStat').textContent = d ? `${SCOPE_NAME[settings.shadowScope]} ${d.units.filter(u => settings.shadowScope === 'all' || u.k === settings.shadowScope).length}문장 · 강의 ${p.lectured ? '✓' : '–'} · 쉐도잉 ${p.passes}회 · 배운 문장 ${learnedItems().length}개` : '';
   $('routineDesc').textContent = routineDesc(day);
 }
 $('dayMinus').onclick = () => setDay(day - 1);
 $('dayPlus').onclick = () => setDay(day + 1);
 $('mRoutine').onclick = runRoutine;
-$('mShadow').onclick = () => startQueue([() => buildShadow(day, false)]);
-$('mDialog').onclick = () => startQueue([() => buildShadow(day, true)]);
+$('mShadow').onclick = () => startQueue([() => buildShadow(day)]);
+$('mDialog').onclick = () => startQueue([() => buildShadow(day, 'd')]);
 $('mQuiz').onclick = () => startQueue([() => buildQuiz(day)]);
 $('closeResult').onclick = () => $('ovResult').classList.remove('show');
 $('mReview').onclick = () => startQueue([() => buildReview(day)]);
@@ -446,7 +451,15 @@ $('btnData').onclick = openData;
 $('closeData').onclick = () => $('ovData').classList.remove('show');
 $('fileZip').onchange = async (e) => {
   const f = e.target.files[0]; if (!f) return;
-  try { await importZip(f); toast('자료 불러오기 완료'); }
+  try {
+    if (/.json$/i.test(f.name)) {                       // days.json만 교체 (음원은 그대로)
+      const j = JSON.parse(await f.text());
+      if (!j.days) throw new Error('days.json 형식이 아닙니다');
+      await idbPut('meta', 'days', j); await loadData(); await refreshDataStatus();
+      $('impMsg').textContent = `문장 구성 갱신 완료 (Day ${j.days.length}개)`;
+    } else await importZip(f);
+    toast('자료 불러오기 완료');
+  }
   catch (err) { console.error(err); $('impMsg').textContent = '오류: ' + err.message; }
   e.target.value = '';
 };
@@ -466,7 +479,7 @@ function renderSettings() {
     const key = seg.dataset.key, vals = seg.dataset.vals.split(',');
     seg.innerHTML = '';
     for (const v of vals) {
-      const b = document.createElement('button'); b.textContent = v === 'first' ? '처음만' : v === 'always' ? '항상' : v === 'never' ? '안 함' : v;
+      const b = document.createElement('button'); b.textContent = ({ first:'처음만', always:'항상', never:'안 함', x:'핵심표현', d:'대화', all:'전체' })[v] ?? v;
       const val = isNaN(+v) ? v : +v;
       if (settings[key] === val) b.classList.add('on');
       b.onclick = () => { settings[key] = val; save('eng100.settings', settings); renderSettings(); refreshHome(); };

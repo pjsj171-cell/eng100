@@ -10,7 +10,8 @@ function dayUnits(n) {
   let u = JSON.parse(fs.readFileSync(`out/stt/DAY${p3(n)}.json`,'utf8'));
   // drop "Day N" announcement pieces at the start
   while (u.length && /^(day\b.*|\d+\.?|day)$/i.test(u[0].text.trim())) u.shift();
-  const title = u.shift()?.text ?? '';
+  const title = u[0]?.text ?? '';   // 제목 문장도 쉐도잉 대상으로 남김 (17개 Day는 뒤에 다시 안 나옴)
+  if (u[1] && u[1].text.trim().toLowerCase() === title.trim().toLowerCase()) u.splice(1, 1);   // 바로 뒤 중복만 제거
   let mi = u.findIndex(x => /m[ai]n[iy]\s*dialog/i.test(x.text));
   if (mi < 0) {   // fallback: first unit after the jingle gap (~27-37s)
     mi = u.findIndex((x, i) => i > 0 && x.start > 27 && x.start - u[i-1].end >= 1.5);

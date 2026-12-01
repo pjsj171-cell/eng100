@@ -102,11 +102,11 @@
 
 <div class="modes">
   <button class="routine" id="mRoutine">▶ 오늘 루틴<span id="routineDesc"></span></button>
-  <button id="mShadow">쉐도잉<span>문장 듣고 따라 말하기</span></button>
+  <button id="mShadow">쉐도잉<span id="mShadowDesc">핵심 표현 따라 말하기</span></button>
   <button id="mReview">복습<span>한국어 듣고 영어로</span></button>
   <button id="mLecture">강의<span>저자 해설</span></button>
   <button id="mQuiz">퀴즈<span>배운 문장 채점 테스트</span></button>
-  <button id="mDialog">대화만<span>미니 대화 쉐도잉</span></button>
+  <button id="mDialog">대화만<span>미니 대화 따라 말하기</span></button>
 </div>
 
 <div class="now">
@@ -132,7 +132,7 @@
   <b>핵심팩</b>(대화·복습)만 있어도 쉐도잉·복습·퀴즈가 모두 됩니다. <b>강의팩</b>은 따로 불러오면 됩니다.</p>
   <div class="prog hidden" id="impProg"><i></i></div>
   <div id="impMsg" class="list"></div>
-  <label class="big" style="text-align:center;display:block">팩 불러오기 (zip 선택)<input type="file" id="fileZip"></label>
+  <label class="big" style="text-align:center;display:block">팩 불러오기 (zip 또는 days.json)<input type="file" id="fileZip"></label>
   <button class="big" id="btnClearData" style="background:var(--panel);color:var(--danger)">저장된 자료 모두 삭제</button>
   <button class="close" id="closeData">닫기</button>
 </div>
@@ -140,12 +140,13 @@
 <!-- 설정 -->
 <div class="overlay" id="ovSettings">
   <h2>⚙️ 설정</h2>
+  <div class="row"><label>쉐도잉 범위</label><div class="seg" data-key="shadowScope" data-vals="x,d,all"></div></div>
   <div class="row"><label>쉐도잉 반복 횟수</label><div class="seg" data-key="passes" data-vals="1,2,3,5"></div></div>
   <div class="row"><label>문장당 재생</label><div class="seg" data-key="reps" data-vals="1,2"></div></div>
   <div class="row"><label>따라 말할 시간</label><div class="seg" data-key="gap" data-vals="1,1.3,1.6,2"></div></div>
   <div class="row"><label>복습 문장 수</label><div class="seg" data-key="reviewCount" data-vals="10,15,20,30"></div></div>
   <div class="row"><label>루틴에 강의 포함</label><div class="seg" data-key="lecture" data-vals="first,always,never"></div></div>
-  <p style="font-size:13px">따라 말할 시간 = 문장 길이 × 배수. 루틴 순서: 복습 → 강의 → 쉐도잉. "처음만"은 그 Day를 처음 할 때만 강의를 넣습니다.<br>복습·퀴즈 중 ⏮(핸들 ◀) = 이 문장 틀림 표시 + 정답 다시 듣기. 틀린 문장은 다음날 다시, 맞은 문장은 1→3→7→14→30일 간격으로 다시 나옵니다.</p>
+  <p style="font-size:13px">쉐도잉 범위 — <b>핵심표현</b>: 앞부분 표현 나열(평균 9문장) · <b>대화</b>: 뒷부분 미니 대화 · <b>전체</b>: 둘 다.<br>따라 말할 시간 = 문장 길이 × 배수. 루틴 순서: 복습 → 강의 → 쉐도잉. "처음만"은 그 Day를 처음 할 때만 강의를 넣습니다.<br>복습·퀴즈 중 ⏮(핸들 ◀) = 이 문장 틀림 표시 + 정답 다시 듣기. 틀린 문장은 다음날 다시, 맞은 문장은 1→3→7→14→30일 간격으로 다시 나옵니다.</p>
   <button class="big" id="btnResetProgress" style="background:var(--panel);color:var(--danger)">진도 초기화</button>
   <button class="close" id="closeSettings">닫기</button>
 </div>
