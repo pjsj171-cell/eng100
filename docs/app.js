@@ -294,7 +294,7 @@ function stopAll() {
 }
 function finish() {
   setNow('완료', '오늘 루틴 끝! 수고했어요 👏', '');
-  $('cPlay').textContent = '▶';
+  setPlayBtn(false);
   cur = null; refreshHome();
 }
 function onTrackEnded() {
@@ -311,8 +311,9 @@ function onTrackEnded() {
 async function waitNext() { const n = qi + 1; while (building && queue.length <= n) await sleep(200); if (queue.length > n) playTrack(n); else finish(); }
 player.addEventListener('ended', onTrackEnded);
 player.addEventListener('timeupdate', () => updateMark(false));
-player.addEventListener('play', () => { $('cPlay').textContent = '⏸'; mediaState('playing'); });
-player.addEventListener('pause', () => { $('cPlay').textContent = '▶'; mediaState('paused'); });
+player.addEventListener('play', () => { setPlayBtn(true); mediaState('playing'); });
+player.addEventListener('pause', () => { setPlayBtn(false); mediaState('paused'); });
+function setPlayBtn(playing) { $('cPlay').innerHTML = (playing ? '⏸' : '▶') + `<small>${playing ? '일시정지' : '재생'}</small>`; }
 
 function currentMarkIndex() {
   if (!cur) return -1;
@@ -359,6 +360,12 @@ function seekMark(delta) {
   player.currentTime = cur.marks[idx].t; markIdx = -1; updateMark(true);
   if (player.paused) player.play();
 }
+// 현재 위치에서 N초 이동 (문장 경계와 무관, 놓친 부분 다시 듣기용)
+function nudge(sec) {
+  if (!cur) return;
+  player.currentTime = Math.max(0, Math.min((player.duration || 1e9) - 0.1, player.currentTime + sec));
+  markIdx = -1; updateMark(true);
+}
 function skipTrack() { if (!cur) return; gradeTrack(cur); if (qi + 1 < queue.length) playTrack(qi + 1); else if (building) waitNext(); else finish(); }
 function togglePlay() {
   if (!cur) { runRoutine(); return; }
@@ -384,7 +391,7 @@ if ('mediaSession' in navigator) {
   const H = (a, f) => { try { ms.setActionHandler(a, f); } catch {} };
   H('play', () => player.play()); H('pause', () => player.pause());
   H('previoustrack', () => seekMark(-1)); H('nexttrack', () => seekMark(1));
-  H('seekbackward', () => seekMark(-1)); H('seekforward', () => seekMark(1));
+  H('seekbackward', (d) => nudge(-(d?.seekOffset || 5))); H('seekforward', (d) => nudge(d?.seekOffset || 5));
   H('stop', () => { player.pause(); });
 }
 
@@ -428,6 +435,7 @@ $('closeResult').onclick = () => $('ovResult').classList.remove('show');
 $('mReview').onclick = () => startQueue([() => buildReview(day)]);
 $('mLecture').onclick = () => startQueue([() => buildLecture(day)]);
 $('cPlay').onclick = togglePlay;
+$('cBack5').onclick = () => nudge(-5);
 $('cPrev').onclick = () => seekMark(-1);
 $('cNext').onclick = () => seekMark(1);
 $('npSkip').onclick = () => { if (cur) { skipTrack(); toast('다음 단계로'); } };
@@ -476,7 +484,7 @@ function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add
 // 키보드(PC 테스트용): ← → 문장 이동, space 재생
 document.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT') return;
-  if (e.key === 'ArrowRight') seekMark(1); else if (e.key === 'ArrowLeft') seekMark(-1); else if (e.key === ' ') { e.preventDefault(); togglePlay(); }
+  if (e.key === 'ArrowRight') seekMark(1); else if (e.key === 'ArrowLeft') seekMark(-1); else if (e.key === 'ArrowDown') nudge(-5); else if (e.key === ' ') { e.preventDefault(); togglePlay(); }
 });
 
 // ───────────────────────── 시작

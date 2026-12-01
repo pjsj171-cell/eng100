@@ -26,33 +26,37 @@
 
   /* Day selector */
   .day { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 6px 0 4px; }
-  .day button { width: 64px; height: 64px; border-radius: 50%; background: var(--panel); font-size: 34px; color: var(--fg); }
+  .day button { width: 58px; height: 58px; border-radius: 50%; background: var(--panel); font-size: 34px; color: var(--fg); }
   .day .num { min-width: 150px; text-align: center; }
-  .day .num b { display: block; font-size: 64px; line-height: 1; font-weight: 800; letter-spacing: -.02em; }
+  .day .num b { display: block; font-size: 54px; line-height: 1; font-weight: 800; letter-spacing: -.02em; }
   .day .num small { display: block; color: var(--dim); font-size: 13px; margin-top: 4px; }
   .title { text-align: center; color: var(--acc2); font-size: 17px; min-height: 22px; margin-bottom: 8px; }
   .stat { text-align: center; color: var(--dim); font-size: 13px; margin-bottom: 10px; }
 
   /* Mode buttons */
   .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .modes button { border-radius: var(--radius); padding: 22px 8px; font-size: 22px; font-weight: 700; background: var(--panel); min-height: 92px; }
+  .modes button { border-radius: var(--radius); padding: 14px 8px; font-size: 20px; font-weight: 700; background: var(--panel); min-height: 68px; }
   .modes button span { display: block; font-size: 12px; font-weight: 400; color: var(--dim); margin-top: 6px; }
-  .modes .routine { grid-column: 1 / -1; background: var(--acc); color: #062b1e; min-height: 110px; font-size: 26px; }
+  .modes .routine { grid-column: 1 / -1; background: var(--acc); color: #062b1e; min-height: 80px; font-size: 24px; }
   .modes .routine span { color: #0b4d36; }
   .modes button:active { filter: brightness(1.15); }
 
   /* Now playing */
-  .now { margin-top: 12px; background: var(--panel); border-radius: var(--radius); padding: 14px 16px; flex: 1; display: flex; flex-direction: column; min-height: 150px; }
+  .now { margin-top: 10px; background: var(--panel); border-radius: var(--radius); padding: 12px 16px; flex: 1; display: flex; flex-direction: column; min-height: 120px; }
   .now .steprow { display: flex; justify-content: space-between; align-items: center; }
   .now .skip { color: var(--dim); font-size: 13px; padding: 4px 8px; border-radius: 8px; background: var(--panel2); }
   .now .step { color: var(--acc); font-size: 13px; font-weight: 600; letter-spacing: .04em; }
-  .now .en { font-size: 22px; font-weight: 600; margin: 8px 0 4px; line-height: 1.3; }
+  .now .en { font-size: 21px; font-weight: 600; margin: 8px 0 4px; line-height: 1.3; }
   .now .ko { color: var(--dim); font-size: 16px; }
   .now .bar { height: 4px; background: var(--panel2); border-radius: 2px; margin-top: auto; overflow: hidden; }
   .now .bar i { display: block; height: 100%; width: 0; background: var(--acc3); }
-  .ctl { display: grid; grid-template-columns: 1fr 1.6fr 1fr; gap: 10px; margin: 12px 0 14px; }
-  .ctl button { border-radius: var(--radius); background: var(--panel); font-size: 22px; padding: 16px 0; }
-  .ctl .play { background: var(--acc3); color: #041a33; font-size: 30px; font-weight: 800; }
+  /* 재생 바는 항상 화면 아래에 고정 — 운전 중 스크롤 없이 누를 수 있게 */
+  .ctl { position: sticky; bottom: 0; display: grid; grid-template-columns: 1fr 1fr 1.5fr 1fr; gap: 8px;
+         margin: 12px 0 0; padding: 8px 0 calc(8px + env(safe-area-inset-bottom)); background: var(--bg); z-index: 5; }
+  .ctl button { border-radius: var(--radius); background: var(--panel); font-size: 20px; padding: 14px 0; line-height: 1.15; }
+  .ctl button small { display: block; font-size: 10px; color: var(--dim); margin-top: 3px; }
+  .ctl .play { background: var(--acc3); color: #041a33; font-size: 28px; font-weight: 800; }
+  .ctl .play small { color: #063050; }
   .ctl .skip { font-size: 15px; }
 
   /* Overlays */
@@ -112,9 +116,10 @@
   <div class="bar"><i id="npBar"></i></div>
 </div>
 <div class="ctl">
-  <button id="cPrev">⏮</button>
-  <button class="play" id="cPlay">▶</button>
-  <button id="cNext">⏭</button>
+  <button id="cBack5">↺<small>5초 뒤로</small></button>
+  <button id="cPrev">⏮<small>이전 문장</small></button>
+  <button class="play" id="cPlay">▶<small id="cPlayLabel">재생</small></button>
+  <button id="cNext">⏭<small>다음 문장</small></button>
 </div>
 
 <audio id="player" preload="auto"></audio>
